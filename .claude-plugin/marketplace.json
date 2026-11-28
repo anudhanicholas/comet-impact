@@ -1,0 +1,5 @@
+{
+  "name": "comet-impact",
+  "owner": { "name": "anudhanicholas" },
+  "plugins": [{ "name": "comet-impact", "source": "./" }]
+}
