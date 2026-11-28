@@ -10,6 +10,19 @@ const SCENE = 'comet-impact'
 const live = atom({ plugin: 'comet-impact', key: 'percent' } as const, 0)
 const preview = atom({ plugin: 'comet-impact', key: 'preview' } as const, -1)
 const resets = atom({ plugin: 'comet-impact', key: 'resetsAt' } as const, '')
+// The whole-number stage the scene draws. Only this redraws the backdrop, and
+// only when it moves a full point, so the animation never restarts for nothing.
+const stage = atom({ plugin: 'comet-impact', key: 'stage' } as const, -1)
+
+const sceneCache = new Map<number, string>()
+function sceneFor(p: number): string {
+  let svg = sceneCache.get(p)
+  if (svg === undefined) {
+    svg = buildScene(p)
+    sceneCache.set(p, svg)
+  }
+  return svg
+}
 
 // Deep space: navy surfaces, icy comet-blue accent, impact-orange warnings.
 const { theme, problems } = makeColors({
@@ -86,6 +99,10 @@ export const register: Register = on => {
         await update($, live, () => w.percentUsed)
         await update($, resets, () => w.resetsAt ?? '')
       }
+      const target = Math.min(100, Math.floor(await read($, live)))
+      if ((await read($, stage)) !== target && (await read($, preview)) < 0) {
+        await update($, stage, () => target)
+      }
     } catch (error) {
       $.ui.log(String(error))
     }
@@ -109,10 +126,13 @@ export const register: Register = on => {
     const w = fiveHour(e.rateLimits)
     if (w !== undefined) {
       const before = await read($, live)
-      await update($, live, () => w.percentUsed)
-      await update($, resets, () => w.resetsAt ?? '')
+      if (before !== w.percentUsed) await update($, live, () => w.percentUsed)
+      const at = w.resetsAt ?? ''
+      if ((await read($, resets)) !== at) await update($, resets, () => at)
       const pv = await read($, preview)
       if (pv < 0) {
+        const target = Math.min(100, Math.floor(w.percentUsed))
+        if ((await read($, stage)) !== target) await update($, stage, () => target)
         $.ui.status(statusLine(w.percentUsed, w.resetsAt ?? '', false))
         if (before < 100 && w.percentUsed >= 100) {
           $.ui.toast(`Impact. The comet hit Earth${resetText(w.resetsAt ?? '')}.`)
@@ -131,6 +151,7 @@ export const register: Register = on => {
     if (arg === '' || arg === 'live') {
       await update($, preview, () => -1)
       const p = await read($, live)
+      await update($, stage, () => Math.min(100, Math.floor(p)))
       $.ui.status(statusLine(p, await read($, resets), false))
       return { text: `Following your real 5-hour usage: ${p}%.` }
     }
@@ -139,6 +160,7 @@ export const register: Register = on => {
       return { text: 'Give a percent from 0 to 100, e.g. /comet 75, or /comet to go back to live usage.' }
     }
     await update($, preview, () => n)
+    await update($, stage, () => Math.floor(n))
     $.ui.status(statusLine(n, '', true))
     return { text: n >= 100 ? 'Previewing impact. /comet returns to live usage.' : `Previewing the comet at ${n}%. /comet returns to live usage.` }
   })
@@ -148,15 +170,15 @@ export const register: Register = on => {
       return next(e)
     }
     const { Shader, Svg } = $.ui.resolve(e)
-    const pv = await read($, preview)
-    const p = pv >= 0 ? pv : await read($, live)
+    const st = await read($, stage)
+    const p = st >= 0 ? st : Math.min(100, Math.floor(await read($, live)))
     const alt =
       p >= 100
         ? 'Earth shattered into glowing fragments after a comet impact'
         : `A comet streaking toward Earth across a starfield, ${Math.round(p)}% of the way there`
     return (
-      <Shader module="./pixel.ts" values={{ block: 4 }}>
-        <Svg source={buildScene(p)} alt={alt} isInteractive />
+      <Shader module="./pixel.ts">
+        <Svg source={sceneFor(p)} alt={alt} isInteractive />
       </Shader>
     )
   })

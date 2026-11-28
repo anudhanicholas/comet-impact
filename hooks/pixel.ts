@@ -1,11 +1,10 @@
-// Pixel-art pass: samples the scene in chunky blocks, punches up contrast and
-// saturation, then snaps every block to a small, bold palette with a 4x4
-// ordered dither so gradients turn into retro checker bands.
-import { clamp, dot, floor, mix, mod, picture, range, scene, shader, size, table, vec2, vec3, vec4, values } from 'claude-code/shader'
+// Pixel-art pass. A small buffer holds one texel per 4x4-point block: each
+// texel samples the scene at the block's centre, punches up contrast and
+// saturation, adds a 4x4 ordered dither and snaps to a bold 18-colour palette.
+// The picture then just reads that buffer with no smoothing, so the costly
+// work runs once per block, not once per screen pixel, and holds 60 fps.
+import { buffer, clamp, dot, mix, mod, picture, range, scene, shader, table, vec3, vec4 } from 'claude-code/shader'
 
-const v = values({ block: [2, 8] })
-
-// A hand-picked high-contrast space palette.
 const PALETTE = table([
   [0.020, 0.016, 0.051], // void black
   [0.078, 0.063, 0.169], // deep indigo
@@ -29,37 +28,33 @@ const PALETTE = table([
 
 const BAYER = table([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])
 
+const blocks = buffer({ scale: 0.25, filter: 'nearest' }, p => {
+  let c = vec3(scene.sample(p.uv).rgb)
+
+  const luma = dot(c, vec3(0.299, 0.587, 0.114))
+  c = vec3(mix(vec3(luma), c, 1.35))
+  c = vec3(clamp((c - 0.5) * 1.25 + 0.5, 0, 1))
+
+  // A light dither: enough for retro banding, little enough that slow motion
+  // does not make the pattern shimmer.
+  const i = mod(p.cell.x, 4) + mod(p.cell.y, 4) * 4
+  c = vec3(c + ((BAYER.at(i) + 0.5) / 16 - 0.5) * 0.08)
+
+  let best = vec3(PALETTE.at(0))
+  let bestD = 99
+  for (const k of range(18)) {
+    const q = vec3(PALETTE.at(k))
+    const d3 = vec3(c - q)
+    const d = dot(d3 * d3, vec3(0.3, 0.59, 0.11))
+    if (d < bestD) {
+      bestD = d
+      best = q
+    }
+  }
+  return vec4(best, 1)
+})
+
 export default shader({
-  fps: 30,
-  passes: [
-    picture(p => {
-      const b = floor(v.block)
-      const cell = vec2(floor((p.uv * size) / b))
-      const uv = vec2(((cell + 0.5) * b) / size)
-      let c = vec3(scene.sample(uv).rgb)
-
-      // Contrast and saturation boost before snapping.
-      const luma = dot(c, vec3(0.299, 0.587, 0.114))
-      c = vec3(mix(vec3(luma), c, 1.35))
-      c = vec3(clamp((c - 0.5) * 1.25 + 0.5, 0, 1))
-
-      // Ordered dither.
-      const i = mod(cell.x, 4) + mod(cell.y, 4) * 4
-      const threshold = (BAYER.at(i) + 0.5) / 16 - 0.5
-      c = vec3(c + threshold * 0.12)
-
-      let best = vec3(PALETTE.at(0))
-      let bestD = 99
-      for (const k of range(18)) {
-        const q = vec3(PALETTE.at(k))
-        const d3 = vec3(c - q)
-        const d = dot(d3 * d3, vec3(0.3, 0.59, 0.11))
-        if (d < bestD) {
-          bestD = d
-          best = q
-        }
-      }
-      return vec4(best, 1)
-    }),
-  ],
+  fps: 60,
+  passes: [blocks, picture(p => vec4(blocks.sample(p.uv).rgb, 1))],
 })

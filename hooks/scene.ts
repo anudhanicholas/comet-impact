@@ -44,7 +44,7 @@ function starLayer(seed: number, count: number, size: [number, number], cls: str
   return `<g class="${cls}" fill="#e8eeff">${one}<g transform="translate(${-W} 0)">${one}</g><g transform="translate(0 ${H})">${one}</g><g transform="translate(${-W} ${H})">${one}</g></g>`
 }
 
-const STARS = starLayer(7, 85, [0.5, 0.9], 'par1') + starLayer(19, 40, [1, 1.6], 'par2') + starLayer(31, 12, [1.8, 2.4], 'par3')
+const STARS = starLayer(7, 55, [0.5, 0.9], 'par1') + starLayer(19, 28, [1, 1.6], 'par2') + starLayer(31, 10, [1.8, 2.4], 'par3')
 
 // Land masses, drawn on a 2r-wide strip that scrolls across the globe.
 const LAND = `
@@ -70,7 +70,7 @@ const CLOUDS = `
 const CITIES = (() => {
   const r = rng(53)
   const out: string[] = []
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 24; i++) {
     out.push(`<circle cx="${f(-170 + r() * 340)}" cy="${f(-140 + r() * 280)}" r="${f(0.8 + r() * 1.4)}"/>`)
   }
   return out.join('')
@@ -160,7 +160,7 @@ function earth(p: number): string {
         <g transform="translate(-5 6)"><g class="drift" fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" opacity="0.15">${CLOUDS}<g transform="translate(${R * 2} 0)">${CLOUDS}</g></g></g>
         <g class="drift" fill="none" stroke="#f4f8ff" stroke-width="9" stroke-linecap="round" opacity="0.55">${CLOUDS}<g transform="translate(${R * 2} 0)">${CLOUDS}</g></g>
         <circle r="${R}" fill="url(#shade)"/>
-        <g mask="url(#nightOnly)" fill="#ffc46b" opacity="0.85" class="glow">${CITIES}</g>
+        <g mask="url(#nightOnly)" fill="#ffc46b" opacity="0.85">${CITIES}</g>
         ${heat > 0 ? `<circle cx="${hx}" cy="${hy}" r="${f(R * 0.9)}" fill="#ff7a3a" opacity="${(heat * 0.4).toFixed(2)}" class="glow"/>` : ''}
         <circle r="${R}" fill="url(#limb)"/>
       </g>
@@ -186,7 +186,7 @@ function comet(p: number): { svg: string; tail: number } {
   const w = head
   const r = rng(91)
   const particles: string[] = []
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 14; i++) {
     const py = (r() - 0.5) * w * 3.2
     const pr = 0.8 + r() * 2.2
     const dur = 2.2 + r() * 2.4
@@ -196,7 +196,7 @@ function comet(p: number): { svg: string; tail: number } {
   }
   // Speed lines peeling off the head.
   const streaks: string[] = []
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 5; i++) {
     const sy = (r() - 0.5) * w * 5
     const len = 20 + r() * 40
     streaks.push(`<rect class="zip" x="${f(head * 1.5)}" y="${f(sy)}" width="${f(len)}" height="1.4" fill="#d8f6ff" style="animation-delay:${(-r() * 1.6).toFixed(2)}s"/>`)

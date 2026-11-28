@@ -93,7 +93,7 @@ function orbits(): string {
 function belt(): string {
   const r = rng(77)
   const rocks: string[] = []
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 70; i++) {
     const a = r() * Math.PI * 2
     const d = 200 + r() * 45
     rocks.push(`<circle cx="${f(Math.cos(a) * d)}" cy="${f(Math.sin(a) * d)}" r="${f(0.8 + r() * 1.4)}" fill="${i % 4 ? '#8d8a96' : '#c4a27a'}" opacity="${(0.35 + r() * 0.5).toFixed(2)}"/>`)
@@ -180,7 +180,7 @@ export const COSMOS_CSS = BASE_CSS + '\n  ' + P.css
 
 // Behind the starfield's brightest layer: the Milky Way and the galaxy.
 export const COSMOS_FAR = `
-<g transform="translate(800 450) rotate(-28)" class="milky"><ellipse rx="1100" ry="230" fill="url(#milky)"/><ellipse rx="800" ry="90" fill="url(#milky)"/></g>
+<g transform="translate(800 450) rotate(-28)"><ellipse rx="1100" ry="230" fill="url(#milky)"/><ellipse rx="800" ry="90" fill="url(#milky)"/></g>
 <ellipse cx="300" cy="520" rx="380" ry="200" fill="url(#neb4)" class="neb"/>
 ${galaxy()}`
 
