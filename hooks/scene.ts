@@ -275,6 +275,24 @@ function destroyed(): { svg: string; keys: string } {
   return { svg, keys: keys.join('\n  ') }
 }
 
+// The app starts the pixel shader a moment after the scene first shows. Until
+// then the scene pixelates itself with an SVG filter: the same 4-point blocks
+// and a punchier colour, so the first seconds already look like pixel art.
+// The filter drops away once the shader has surely taken over, since running it
+// every frame would cost more than the shader does.
+const WARMUP_FILTER = `<filter id="pixelate" x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+  <feColorMatrix type="saturate" values="1.35"/>
+  <feComponentTransfer result="punchy"><feFuncR type="linear" slope="1.25" intercept="-0.12"/><feFuncG type="linear" slope="1.25" intercept="-0.12"/><feFuncB type="linear" slope="1.25" intercept="-0.12"/></feComponentTransfer>
+  <feFlood x="2" y="2" width="1" height="1" flood-color="#ffffff"/>
+  <feComposite width="4" height="4"/>
+  <feTile result="grid"/>
+  <feComposite in="punchy" in2="grid" operator="in"/>
+  <feMorphology operator="dilate" radius="2"/>
+</filter>`
+
+const WARMUP_CSS = `.warmup { filter: url(#pixelate); animation: warmup 7s linear 1 forwards; }
+  @keyframes warmup { 0%, 99% { filter: url(#pixelate); } 100% { filter: none; } }`
+
 export function buildScene(percent: number): string {
   const p = Math.max(0, Math.min(100, percent))
   const isGone = p >= 100
@@ -291,8 +309,9 @@ export function buildScene(percent: number): string {
     css = style(c.tail, '')
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
-${defs().replace('</defs>', `${COSMOS_DEFS}\n</defs>`)}
-${css.replace('</style>', `${COSMOS_CSS}\n</style>`)}
+${defs().replace('</defs>', `${COSMOS_DEFS}\n${WARMUP_FILTER}\n</defs>`)}
+${css.replace('</style>', `${COSMOS_CSS}\n${WARMUP_CSS}\n</style>`)}
+<g class="warmup">
 <rect width="${W}" height="${H}" fill="#03050f"/>
 <g class="neb">
 <ellipse cx="1180" cy="250" rx="540" ry="300" fill="url(#neb1)"/>
@@ -307,5 +326,6 @@ ${body}
 </svg>
 <rect width="${W}" height="${H}" fill="url(#dread)" opacity="${(isGone ? 1 : dread).toFixed(2)}"/>
 ${VIGNETTE}
+</g>
 </svg>`
 }
